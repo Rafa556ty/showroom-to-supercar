@@ -3,8 +3,9 @@
 // the engine, shuts the door and drives out to the highway.
 import {
     cn as Std, in as Mesh, wt as Cyl, an as Basic, Kn as V3, rn as M4, wn as Quat,
-    ht as BufGeo, Ot as Euler, Nt as Group, ft as Box3, gt as CanvasTex, kn as SRGB, yn as Plane, pt as Box
+    ht as BufGeo, mt as BufAttr, Ot as Euler, Nt as Group, ft as Box3, gt as CanvasTex, kn as SRGB, yn as Plane, pt as Box
 } from "./index-v6.js";
+import { r as steerAngle } from "./models3d-v6.js";
 import { buildWorld, LOT, ROAD, ROAD_Z, HIGHWAY_X, CAR_SPOT, SPAWN, SHOWROOM_Z } from "./lobby-world-v1.js";
 
 // ---- feel ----
@@ -125,6 +126,16 @@ function scanCar(s3, eye, dims, kind, spot) {
         const t = e2.dot(qv) / det;
         if (t > .22 && t < hitT) hitT = t, hitN = new V3().crossVectors(e1, e2).normalize();
     };
+    // Outline of the body where the door is cut out, used to close the jambs behind it.
+    const NB = 28, jamb = { front: new Float32Array(NB).fill(1), rear: new Float32Array(NB).fill(1), bottom: new Float32Array(NB).fill(1) };
+    const note = (x, y, z) => {
+        if (y > high + .01) return;
+        const yb = clamp(Math.round((y - dims.sill) / (high - dims.sill) * (NB - 1)), 0, NB - 1);
+        const zb = clamp(Math.round((z - dims.doorFront) / (dims.doorRear - dims.doorFront) * (NB - 1)), 0, NB - 1);
+        if (z - dims.doorFront < .05) jamb.front[yb] = Math.min(jamb.front[yb], x);
+        if (dims.doorRear - z < .05) jamb.rear[yb] = Math.min(jamb.rear[yb], x);
+        if (y - dims.sill < .05) jamb.bottom[zb] = Math.min(jamb.bottom[zb], x);
+    };
     const parts = [];
     const meshes = [];
     car.traverse(obj => {
@@ -195,6 +206,7 @@ function scanCar(s3, eye, dims, kind, spot) {
             }
         }
         if (!door.length) continue;
+        if (!clear) for (const i of door) note(X(i), Y(i), Z(i));
         let attrs = null;
         if (added.length) {
             attrs = {};
@@ -213,7 +225,7 @@ function scanCar(s3, eye, dims, kind, spot) {
         if (hitN.dot(dir) > 0) hitN.negate();
         normal = hitN;
     }
-    return { parts, point, normal };
+    return { parts, point, normal, jamb: { ...jamb, NB, low, high, inner } };
 }
 
 function subGeometry(source, indices, attrs) {
@@ -225,7 +237,7 @@ function subGeometry(source, indices, attrs) {
     return geo;
 }
 
-function buildDoor(s3, parts, dims, kind, eye) {
+function buildDoor(s3, parts, dims, kind, eye, jamb) {
     const car = s3.player, pivot = new Group;
     pivot.name = `driver-door`;
     const hingeZ = dims.doorFront + .04;
@@ -245,12 +257,68 @@ function buildDoor(s3, parts, dims, kind, eye) {
         restore.push({ mesh, original, leaf });
     }
     const open = { swing: [0, -1.12, 0], scissor: [-1.08, -.14, 0], butterfly: [-.85, -.5, -.2], gull: [0, 0, -1.2] }[kind];
+    // Dark panels on the three cut faces (hinge post, lock post and sill), so the
+    // open doorway shows a door frame instead of the hollow inside of the body.
+    let caps = null;
+    if (jamb) {
+        const { NB, low, high, inner } = jamb, pos = [], limit = -(dims.body - .01);
+        const fill = arr => {
+            const out = Array.from(arr, v => v < .5 ? Math.max(limit, v) + .02 : null);
+            if (out.every(v => v === null)) return null;
+            for (let i = 0; i < NB; i++) if (out[i] === null) {
+                let d = 1;
+                while (out[i] === null) { const a = out[i - d], b = out[i + d]; out[i] = typeof a === `number` ? a : typeof b === `number` ? b : null; d++; }
+            }
+            return out;
+        };
+        const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+        const edge = y => -(y <= low ? inner : lerp(inner, .58, clamp((y - low) / (high - low), 0, 1)));
+        for (const [arr, z] of [[fill(jamb.front), dims.doorFront - .004], [fill(jamb.rear), dims.doorRear + .004]]) {
+            if (!arr) continue;
+            for (let j = 0; j < NB - 1; j++) {
+                const y0 = lerp(dims.sill, high, j / (NB - 1)), y1 = lerp(dims.sill, high, (j + 1) / (NB - 1));
+                const o0 = Math.min(arr[j], edge(y0)), o1 = Math.min(arr[j + 1], edge(y1));
+                if (o0 === edge(y0) && o1 === edge(y1)) continue;
+                quad([o0, y0, z], [edge(y0), y0, z], [edge(y1), y1, z], [o1, y1, z]);
+            }
+        }
+        const floor = fill(jamb.bottom);
+        if (floor) for (let j = 0; j < NB - 1; j++) {
+            const z0 = lerp(dims.doorFront, dims.doorRear, j / (NB - 1)), z1 = lerp(dims.doorFront, dims.doorRear, (j + 1) / (NB - 1)), y = dims.sill - .004;
+            quad([Math.min(floor[j], -inner), y, z0], [-inner, y, z0], [-inner, y, z1], [Math.min(floor[j + 1], -inner), y, z1]);
+        }
+        if (pos.length) {
+            const geo = new BufGeo;
+            geo.setAttribute(`position`, new BufAttr(new Float32Array(pos), 3));
+            caps = new Mesh(geo, new Basic({ color: 0x08090b, side: 2 }));
+            caps.name = `door-jambs`, caps.userData.noDamage = true, caps.visible = false, car.add(caps);
+        }
+    }
+    // Bodywork is modelled one-sided; while the door is open both faces are drawn,
+    // so nothing is see-through from the doorway. No shader rebuild: only the culling changes.
+    const sided = [];
+    car.traverse(o => {
+        if (!o.isMesh || o === caps) return;
+        for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+            if (!mat?.isMeshStandardMaterial || mat.transparent || mat.opacity < 1 || mat.side === 2 || sided.some(e => e.mat === mat)) continue;
+            sided.push({ mat, side: mat.side });
+        }
+    });
+    let both = false;
+    const setBoth = on => {
+        if (on === both) return;
+        both = on;
+        for (const e of sided) e.mat.side = on ? 2 : e.side;
+        if (caps) caps.visible = on;
+    };
     return {
         pivot, amount: 0,
-        set(t) { this.amount = t; const k = ease(t); pivot.rotation.set(open[0] * k, open[1] * k, open[2] * k); },
+        set(t) { this.amount = t; const k = ease(t); pivot.rotation.set(open[0] * k, open[1] * k, open[2] * k); setBoth(t > 0); },
         // Puts the model back exactly as it was loaded.
         dispose() {
             for (const { mesh, original, leaf } of restore) mesh.geometry.dispose(), mesh.geometry = original, leaf.geometry.dispose();
+            setBoth(false);
+            if (caps) caps.geometry.dispose(), caps.material.dispose(), caps.removeFromParent();
             pivot.removeFromParent();
         }
     };
@@ -566,7 +634,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
     const off = START_SPOTS[START_KIND[carKey] ?? `console`];
     const spot = [eye[0] + off[0], eye[1] + off[1], eye[2] + off[2]];
     const scan = scanCar(s3, eye, dims, kind, spot);
-    const door = buildDoor(s3, scan.parts, dims, kind, eye);
+    const door = buildDoor(s3, scan.parts, dims, kind, eye, scan.jamb);
     const buttonStyle = BUTTON_STYLE[carKey] ?? (FLIP.has(carKey) ? `lambo` : `plain`);
     const skipParts = new Set;
     for (const w of s3.playerWheels) w.mesh.traverse(o => skipParts.add(o));
@@ -621,8 +689,29 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         view: `cockpit`, done: false, t: 0, noteAt: 0, note: ``
     };
     look.reset(), look.yaw = SPAWN.yaw, look.yawLimit = Math.PI, look.pitchMin = -1.2, look.pitchMax = 1.1;
+    // Body roll, the driver's head, lamps and the snow on the body follow the highway's own rules.
+    const M = s3.constructor.motion, W = s3.winter?.cap ? s3.winter : null;
+    const seatPitch = -Math.atan((eyes?.[carKey]?.drop ?? .9) / 30);
+    const lightsOn = (s3.headL?.intensity ?? 0) > 0, noDrl = !!M?.noDrl.has(s3.playerKey);
+    let braking = null, snowV = 0, turned = 0;
+    const setBrake = on => {
+        if (on === braking) return;
+        braking = on;
+        if (s3.engineBrakeLight) s3.engineBrakeLight.visible = on;
+        const level = M ? M.lamps(lightsOn, on, noDrl) : { tail: on ? 3 : .15, brake: on ? 4 : 0 };
+        for (const m of s3.playerTail ?? []) m.emissiveIntensity = s3.playerKey === `chiron` ? on ? 2.6 : lightsOn ? 1.5 : .2 : level.tail;
+        for (const m of s3.playerBrakeOnly ?? []) m.emissiveIntensity = level.brake;
+        for (const { mesh, kind } of s3.lightHalos ?? []) {
+            if (kind !== `brake` && kind !== `tail`) continue;
+            mesh.material.opacity = on ? .65 : kind === `brake` ? 0 : lightsOn ? .4 : noDrl ? 0 : .035, mesh.visible = mesh.material.opacity > 0;
+        }
+        const rig = s3.chironRig;
+        if (rig) rig.rear.material.opacity = on ? 1 : lightsOn ? .8 : 0, rig.rearGlow.material.opacity = on ? .5 : lightsOn ? .25 : 0;
+    };
+    if (W) W.puff = W.addSplat = () => {};   // spray and road splats belong to the highway
+    car.rotation.order = `YXZ`;
     const placeCar = () => {
-        car.position.set(state.cx, 0, state.cz), car.rotation.set(0, state.heading, 0), car.updateMatrixWorld(true);
+        car.position.set(state.cx, 0, state.cz), car.rotation.set(s3.body?.pitch ?? 0, state.heading, s3.body?.roll ?? 0), car.updateMatrixWorld(true);
         if (s3.playerShadow) s3.playerShadow.position.x = state.cx, s3.playerShadow.position.z = state.cz, s3.playerShadow.rotation.z = -state.heading;
     };
     placeCar();
@@ -773,7 +862,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
     };
 
     // ---- camera ----
-    const cam = s3.camera, euler = new Euler(0, 0, 0, `YXZ`), q = new Quat, carQ = new Quat, forward = new V3, buttonWorld = new V3, eyeWorld = new V3;
+    const cam = s3.camera, euler = new Euler(0, 0, 0, `YXZ`), headEuler = new Euler, q = new Quat, carQ = new Quat, forward = new V3, buttonWorld = new V3, eyeWorld = new V3;
     const setCabin = on => {
         s3.setCockpitGlass?.(on);
         for (const o of s3.cabinOnly ?? []) o.visible = on;
@@ -783,8 +872,12 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         cam.position.set(x, y, z), cam.quaternion.setFromEuler(euler.set(pitch, yaw, 0));
     };
     const seatedCamera = () => {
-        seatWorld(eyeWorld), cam.position.copy(eyeWorld);
-        car.getWorldQuaternion(carQ), cam.quaternion.copy(carQ).multiply(q.setFromEuler(euler.set(look.pitch - .12, look.yaw, 0)));
+        const n = s3.head ?? { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
+        cam.position.set(eye[0] + n.x, eye[1] + n.y, eye[2] + n.z).applyMatrix4(car.matrixWorld);
+        // The head leans and looks into the turn, and takes part of the body roll.
+        cam.quaternion.setFromEuler(euler.set(seatPitch, state.heading, 0))
+            .multiply(q.setFromEuler(headEuler.set(n.pitch, n.yaw, (s3.body?.roll ?? 0) * .45 + n.roll)))
+            .multiply(q.setFromEuler(euler.set(look.pitch, look.yaw, 0)));
     };
     const chaseCamera = dt => {
         const fx = -Math.sin(state.heading), fz = -Math.cos(state.heading);
@@ -862,8 +955,8 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
             const a = Math.min(1, k * 2), b = Math.max(0, k * 2 - 1);
             const x = lerp(lerp(from.x, mid.x, a), eyeWorld.x, b), y = lerp(lerp(from.y, mid.y, a), eyeWorld.y, b) - Math.sin(k * Math.PI) * .12, z = lerp(lerp(from.z, mid.z, a), eyeWorld.z, b);
             const seatYaw = state.heading, outYaw = inward ? state.from.yaw : state.heading - Math.PI / 2;
-            const seatPitch = inward ? -.12 : state.from.pitch - .12, outPitch = inward ? state.from.pitch : -.05;
-            const yaw = angleLerp(outYaw, inward ? seatYaw : seatYaw + state.from.yaw, k), pitch = lerp(outPitch, seatPitch, k) - Math.sin(k * Math.PI) * .3;
+            const seatPitchNow = inward ? seatPitch : state.from.pitch + seatPitch, outPitch = inward ? state.from.pitch : -.05;
+            const yaw = angleLerp(outYaw, inward ? seatYaw : seatYaw + state.from.yaw, k), pitch = lerp(outPitch, seatPitchNow, k) - Math.sin(k * Math.PI) * .3;
             setLens(lerp(66, 72, k), k > .4 ? .03 : .08), setCabin(k > .45);
             firstPerson(x, y, z, yaw, pitch);
             message = ``, sub.textContent = ``;
@@ -877,6 +970,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
             const cockpit = state.view === `cockpit` || !driving;
             look.enabled = true;
             look.yawLimit = cockpit ? 2.6 : Math.PI, look.pitchMin = cockpit ? -.8 : -1.2, look.pitchMax = cockpit ? .75 : .3;
+            const headingWas = state.heading;
             if (driving) {
                 const want = (input.right ? 1 : 0) - (input.left ? 1 : 0);
                 state.steer += (want - state.steer) * (1 - Math.exp(-(want ? 5 : 8) * dt));
@@ -894,11 +988,20 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
                     if (confine(p, dims.half + .05, driveAreas, obstacles)) state.cx += p.x - x0, state.cz += p.z - z0, bumped = true;
                 }
                 if (bumped && Math.abs(state.speed) > 2.5) state.speed *= .35, thunk(audio, true);
-                placeCar();
                 for (const w of s3.playerWheels) w.mesh.rotation.x -= state.speed / Math.max(.05, w.radius) * dt, w.front && (w.mesh.rotation.y = -state.steer * .49);
-                if (s3.steeringWheel) s3.steeringWheel.quaternion.setFromAxisAngle(s3.steeringWheel.userData.axis, state.steer * 1.75);
+                if (s3.steeringWheel) s3.steeringWheel.quaternion.setFromAxisAngle(s3.steeringWheel.userData.axis, -steerAngle(state.steer));
                 if (state.cx < HIGHWAY_X) finish();
             } else state.speed = 0;
+            // The same body roll, dive and head sway as on the highway.
+            turned = headingWas - state.heading;                      // to the right is positive
+            const kmhNow = Math.abs(state.speed) * 3.6, rot = state.steer * .25 * (state.speed < 0 ? -1 : 1);
+            setBrake(driving && (input.brake ? state.speed > .3 : input.gas && state.speed < -.3));
+            if (M && s3.body && s3.head) {
+                s3.body = M.body(s3.body, rot, kmhNow, braking, dt);
+                s3.head.lastRot = rot - turned;                        // the head feels the real cornering force
+                s3.head = M.head(s3.head, { rot, speedKmh: kmhNow, steer: state.steer, braking, shake: 0, dt });
+            }
+            placeCar();
             setCabin(cockpit);
             if (cockpit) setLens(72, .03), seatedCamera(); else setLens(62, .1), chaseCamera(dt);
             // aiming at the start button
@@ -924,6 +1027,14 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         const kmh = Math.abs(state.speed) * 3.6;
         if (state.engine) audio?.setEngine?.(kmh, driving && input.gas, true, false, 0, 0, driving && input.brake);
         else audio?.setEngine?.(0, false, false);
+
+        // Loose snow on the body slides off under acceleration, wind and cornering, as on the highway.
+        if (W) {
+            const v = state.mode === `seated` ? state.speed : 0, dv = clamp((v - snowV) / dt, -30, 30), side = state.mode === `seated` ? clamp(v * turned / dt, -30, 30) : 0;
+            snowV = v, W.aLong += (dv - W.aLong) * Math.min(1, dt * 9), W.aLat += (side - W.aLat) * Math.min(1, dt * 9);
+            W.updateCarSnow(dt, Math.abs(v), 1, 0, 0);
+        }
+        if (state.mode !== `seated`) turned = 0;
 
         const lift = world.update(dt, state.cx, state.cz, driving);
         if (driving && lift < .6 && state.cx < LOT.minX + 3.2 && state.cx > LOT.minX - 2 && state.speed > 0) state.speed = Math.min(state.speed, 1.2);
@@ -981,6 +1092,9 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         world.dispose();
         for (const child of hidden) child.visible = true;
         s3.fog.near = fogWas[0], s3.fog.far = fogWas[1];
+        setBrake(false);
+        if (W) delete W.puff, delete W.addSplat, W.aLong = W.aLat = 0;
+        car.rotation.order = `XYZ`;
         car.position.set(0, 0, 0), car.rotation.set(0, 0, 0), cam.up.set(0, 1, 0);
         look.enabled = true, look.reset(), look.yawLimit = Math.PI;
         delete surface.dataset.lobby;
@@ -991,7 +1105,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         resolve({ speed: started ? HANDOFF_KMH : 0, gas: started && input.gas, view: started ? state.view : null });
     }
 
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lobby = { s3, car, cover, button, liftLid, state, look, dims, scan, eye, finish, setDoor, enter, start, input, keys };
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lobby = { get braking() { return braking; }, s3, car, cover, button, liftLid, state, look, dims, scan, eye, finish, setDoor, enter, start, input, keys };
     update(.016);
     raf = requestAnimationFrame(frame);
     return { ready: true, result };

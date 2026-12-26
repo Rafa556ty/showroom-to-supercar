@@ -7,5 +7,6 @@
 - [x] Dentro do carro: olhar ao redor, mirar no botão de partida e ligar com o som do carro
 - [x] Fechar a porta e dirigir do estacionamento até a rodovia
 - [x] Recorte limpo das portas, tampa vermelha de partida nas Lamborghini, botão no volante em Ferrari e Bugatti, neve no estacionamento
+- [x] Vão da porta aberta fechado; luz de freio, balanço da visão, volante e neve escorregando iguais aos da rodovia (testado na Revuelto)
 - [ ] Conferir em cada um dos 20 carros a posição do botão de partida e o recorte da porta (testados: Revuelto, LaFerrari e Chiron)
 - [ ] Som de partida gravado de cada carro (hoje: motor de arranque sintetizado + gravação do motor do próprio carro) — depende de o usuário enviar os áudios

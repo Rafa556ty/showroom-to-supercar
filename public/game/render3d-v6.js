@@ -4165,6 +4165,8 @@ var Qr = {
             })
         }
     };
+// The lobby animates the parked car with the same body, head and lamp rules as the highway.
+ti.motion = { body: jn, head: In, lamps: fr, noDrl: dr };
 export {
     ti as Scene3D
 };
