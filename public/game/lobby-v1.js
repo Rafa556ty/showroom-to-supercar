@@ -988,7 +988,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
                     if (confine(p, dims.half + .05, driveAreas, obstacles)) state.cx += p.x - x0, state.cz += p.z - z0, bumped = true;
                 }
                 if (bumped && Math.abs(state.speed) > 2.5) state.speed *= .35, thunk(audio, true);
-                for (const w of s3.playerWheels) w.mesh.rotation.x -= state.speed / Math.max(.05, w.radius) * dt, w.front && (w.mesh.rotation.y = -state.steer * .49);
+                for (const w of s3.playerWheels) w.mesh.rotation.x -= (braking ? 0 : state.speed) / Math.max(.05, w.radius) * dt, w.front && (w.mesh.rotation.y = -state.steer * .49);
                 if (s3.steeringWheel) s3.steeringWheel.quaternion.setFromAxisAngle(s3.steeringWheel.userData.axis, -steerAngle(state.steer));
                 if (state.cx < HIGHWAY_X) finish();
             } else state.speed = 0;
@@ -1094,6 +1094,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         s3.fog.near = fogWas[0], s3.fog.far = fogWas[1];
         setBrake(false);
         if (W) delete W.puff, delete W.addSplat, W.aLong = W.aLat = 0;
+        if (W && state.engine) W.keepCapUntil = performance.now() + 4000;
         car.rotation.order = `XYZ`;
         car.position.set(0, 0, 0), car.rotation.set(0, 0, 0), cam.up.set(0, 1, 0);
         look.enabled = true, look.reset(), look.yawLimit = Math.PI;

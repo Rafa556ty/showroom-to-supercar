@@ -743,6 +743,7 @@ void main() {
         this.runId = snap.runId ?? null; this.trailItems.length = 0; this.splatItems.length = 0; this.dirt.value = 0; this.aLong = this.aLat = 0; this.vLong = (snap.player?.speed ?? 0) / 3.6;
         for (const p of this.spray) p.s.visible = false;
         for (const c of this.clumps) c.state = `gone`;
-        this.fillCap(1);
+        // Coming from the lot, the car keeps whatever snow it still carries.
+        if (performance.now() < (this.keepCapUntil ?? 0)) this.keepCapUntil = 0; else this.fillCap(1);
     }
 }
