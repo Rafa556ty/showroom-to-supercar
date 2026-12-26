@@ -5,6 +5,7 @@ import {
     cn as Std, in as Mesh, yn as Plane, pt as Box, wt as Cyl, an as Basic,
     gt as CanvasTex, On as Repeat, kn as SRGB, Nt as Group
 } from "./index-v6.js";
+import { snowify, drawSnowGround } from "./winter-v1.js";
 
 export const LOT = { minX: -31, maxX: 31, minZ: -21, maxZ: 21 };
 export const ROAD = { minX: -260, maxX: -30, minZ: 3.5, maxZ: 12.5 };
@@ -90,7 +91,7 @@ function signTex(text, sub, bg, fg, w = 1024, h = 256) {
     });
 }
 
-export function buildWorld(low) {
+export function buildWorld(low, snowy = false) {
     const group = new Group;
     group.name = `dealership-lobby`;
     const colliders = [];
@@ -116,6 +117,8 @@ export function buildWorld(low) {
         g.fillStyle = `#cdd6d2`, g.fillRect(0, 0, w, h);
         for (let i = 0; i < 2600; i++) g.fillStyle = hash(i) > .55 ? `rgba(255,255,255,.5)` : `rgba(96,120,92,.35)`, g.fillRect(hash(i * 3) * w, hash(i * 5) * h, 2 + hash(i * 7) * 3, 2 + hash(i * 9) * 3);
     }, [90, 60]), roughness: 1 });
+    // The same deep snow as the fields beside the highway.
+    if (snowy) verge.map.dispose(), verge.map = canvasTex(512, 512, g => drawSnowGround(g, 512), [56, 38]);
     flat(900, 600, verge, -100, -.03, 0);
     const lotTex = asphaltTex(`#34373b`, .07);
     lotTex.wrapS = lotTex.wrapT = Repeat, lotTex.repeat.set(10, 7);
@@ -258,6 +261,13 @@ export function buildWorld(low) {
         else tree(-34 + hash(i * 5) * 70, LOT.maxZ + 3.5 + hash(i * 2) * 12, .9 + hash(i * 9) * .7);
     }
     for (let i = 0; i < 6; i++) tree(LOT.maxX + 3.5 + hash(i * 4) * 8, -18 + i * 7, 1 + hash(i) * .6);
+
+    if (snowy) {
+        // Settled snow on everything that faces the sky, and ploughed patches left on the asphalt.
+        for (const mat of [kerb, hedge, white, shell, leaf, pot, steel]) snowify(mat);
+        snowify(lotMat, { lo: 1.2, hi: 1.5, spread: 1.5, freq: .45, amount: .9 });
+        snowify(roadMat, { lo: 1.25, hi: 1.55, spread: 1.5, freq: .45, amount: .85 });
+    }
 
     let lift = 0;
     return {

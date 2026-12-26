@@ -3,15 +3,15 @@
 // the engine, shuts the door and drives out to the highway.
 import {
     cn as Std, in as Mesh, wt as Cyl, an as Basic, Kn as V3, rn as M4, wn as Quat,
-    ht as BufGeo, Ot as Euler, Nt as Group, ft as Box3, gt as CanvasTex, kn as SRGB, yn as Plane
+    ht as BufGeo, Ot as Euler, Nt as Group, ft as Box3, gt as CanvasTex, kn as SRGB, yn as Plane, pt as Box
 } from "./index-v6.js";
 import { buildWorld, LOT, ROAD, ROAD_Z, HIGHWAY_X, CAR_SPOT, SPAWN, SHOWROOM_Z } from "./lobby-world-v1.js";
 
 // ---- feel ----
 const WALK_SPEED = 3.4, RUN_SPEED = 5.8, EYE_HEIGHT = 1.68, BODY_RADIUS = .36;
 const REACH = 2.3;            // how close to the door handle the player must stand
-const AIM_CONE = .1;          // radians around the start button that count as aiming at it
-const DOOR_TIME = .85, ENTER_TIME = 1.7;
+const AIM_CONE = .075;         // radians around the start button that count as aiming at it
+const DOOR_TIME = .85, ENTER_TIME = 1.7, LID_TIME = .4;
 const ACCEL = 5.2, BRAKE = 13, DRAG = .55, LOT_TOP = 24, REVERSE_TOP = 5, WHEELBASE = 2.7, STEER_LOCK = .55;
 const HANDOFF_KMH = 70;
 
@@ -24,6 +24,9 @@ const DOORS = {
 const START_SPOTS = {
     console: [.36, -.42, -.5], consoleLow: [.37, -.5, -.36], wheel: [-.07, -.33, -.4], wheelRight: [.08, -.33, -.4], dash: [.25, -.3, -.56]
 };
+// Lamborghinis start under a red flip cover on the console; Ferrari and Bugatti on the steering wheel.
+const FLIP = new Set([`revuelto`, `svj`, `veneno`, `huracan-evo`, `urus`]);
+const BUTTON_STYLE = { laferrari: `ferrari`, chiron: `bugatti`, "chiron-ss300": `bugatti`, "voiture-noire": `bugatti`, tourbillon: `bugatti` };
 const START_KIND = {
     revuelto: `console`, svj: `console`, veneno: `console`, "huracan-evo": `console`, urus: `console`, jesko: `console`,
     huayra: `console`, "utopia-roadster": `console`, valhalla: `console`,
@@ -40,14 +43,14 @@ const DECOR = [
 const TEXT = {
     pt: {
         walk: `Vá até o seu carro e abra a porta do motorista`, open: `Abrir porta`, close: `Fechar porta`, enter: `Entrar no carro`, exit: `Sair do carro`,
-        find: `Olhe em volta e mire no botão de partida para ligar o carro`, start: `Ligar o motor`, shut: `Feche a porta para sair dirigindo`,
+        find: `Olhe em volta e mire no botão de partida para ligar o carro`, findLid: `Mire na tampa vermelha do console e levante`, findUnder: `Agora mire no botão START e aperte`, lift: `Levantar a tampa`, start: `Ligar o motor`, shut: `Feche a porta para sair dirigindo`,
         drive: `Dirija pelo estacionamento e siga as placas até a rodovia`, skip: `Ir direto para a rodovia`, cam: `Câmera`,
         lookTouch: `Arraste o dedo para olhar`, lookMouse: `Segure o botão direito do mouse e arraste para olhar`, move: `WASD para andar · Shift para correr`,
         driveKeys: `W/S acelerar e frear · A/D virar · C câmera`, other: `Este não é o seu carro`, highway: `Rodovia`
     },
     en: {
         walk: `Walk to your car and open the driver's door`, open: `Open door`, close: `Close door`, enter: `Get in`, exit: `Get out`,
-        find: `Look around and aim at the start button to start the car`, start: `Start engine`, shut: `Close the door to drive away`,
+        find: `Look around and aim at the start button to start the car`, findLid: `Aim at the red cover on the console and lift it`, findUnder: `Now aim at the START button and press it`, lift: `Lift the cover`, start: `Start engine`, shut: `Close the door to drive away`,
         drive: `Drive through the lot and follow the signs to the highway`, skip: `Go straight to the highway`, cam: `Camera`,
         lookTouch: `Drag a finger to look`, lookMouse: `Hold the right mouse button and drag to look`, move: `WASD to walk · Shift to run`,
         driveKeys: `W/S throttle and brake · A/D steer · C camera`, other: `This is not your car`, highway: `Highway`
@@ -127,6 +130,11 @@ function scanCar(s3, eye, dims, kind, spot) {
     car.traverse(obj => {
         if (obj.isMesh && !obj.isInstancedMesh && !obj.isSkinnedMesh && !skip.has(obj) && !Array.isArray(obj.material) && !obj.userData.cabinOnly && obj.geometry?.attributes?.position) meshes.push(obj);
     });
+    // The door outline as planes, so triangles that cross it are split along a clean edge.
+    const inner = dims.body - .33, roofY = Math.max(roof, high + .02);
+    const bandTop = kind === `gull` ? [low, high, roofY] : [low, high];
+    const thr = (band, y) => band === 0 ? inner : band === 1 ? lerp(inner, .58, clamp((y - low) / (high - low), 0, 1)) : band === 2 ? .58 : .26;
+    const nearest = Math.min(inner, .58, kind === `gull` ? .26 : 9);
     for (const mesh of meshes) {
         const geo = mesh.geometry, pos = geo.attributes.position, n = pos.count;
         m.multiplyMatrices(inv, mesh.matrixWorld);
@@ -135,16 +143,68 @@ function scanCar(s3, eye, dims, kind, spot) {
         const idx = geo.index?.array, tris = (idx ? idx.length : n) / 3 | 0;
         const mat = mesh.material, clear = mat.transparent || mat.transmission > 0 || mat.opacity < 1;
         const door = [], rest = [];
+        const names = Object.keys(geo.attributes), src = names.map(k => geo.attributes[k]);
+        const canSplit = src.every(at => at.array && !at.isInterleavedBufferAttribute) && !Object.keys(geo.morphAttributes ?? {}).length;
+        const extra = names.map(() => []), added = [];
+        const X = i => i < n ? local[i * 3] : added[(i - n) * 3], Y = i => i < n ? local[i * 3 + 1] : added[(i - n) * 3 + 1], Z = i => i < n ? local[i * 3 + 2] : added[(i - n) * 3 + 2];
+        // New vertex between two others, with every attribute blended the same way.
+        const mix = (p, q, t) => {
+            for (let k = 0; k < src.length; k++) {
+                const size = src[k].itemSize, arr = src[k].array, ex = extra[k];
+                for (let c = 0; c < size; c++) {
+                    const va = p < n ? arr[p * size + c] : ex[(p - n) * size + c], vb = q < n ? arr[q * size + c] : ex[(q - n) * size + c];
+                    ex.push(va + (vb - va) * t);
+                }
+            }
+            added.push(X(p) + (X(q) - X(p)) * t, Y(p) + (Y(q) - Y(p)) * t, Z(p) + (Z(q) - Z(p)) * t);
+            return n + added.length / 3 - 1;
+        };
+        const split = (poly, dist) => {
+            const inn = [], out = [];
+            let prev = poly[poly.length - 1], dp = dist(prev);
+            for (const cur of poly) {
+                const dc = dist(cur);
+                if ((dp >= 0) !== (dc >= 0)) { const made = mix(prev, cur, dp / (dp - dc)); inn.push(made), out.push(made); }
+                (dc >= 0 ? inn : out).push(cur), prev = cur, dp = dc;
+            }
+            return [inn, out];
+        };
+        const fan = (poly, into) => { for (let i = 1; i < poly.length - 1; i++) into.push(poly[0], poly[i], poly[i + 1]); };
+        const cut = (poly, dist) => { const [inn, out] = split(poly, dist); fan(out, rest); return inn; };
         for (let t = 0; t < tris; t++) {
             const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
             const ax = local[i0 * 3], ay = local[i0 * 3 + 1], az = local[i0 * 3 + 2];
-            const isDoor = inDoor(ax, ay, az) && inDoor(local[i1 * 3], local[i1 * 3 + 1], local[i1 * 3 + 2]) && inDoor(local[i2 * 3], local[i2 * 3 + 1], local[i2 * 3 + 2]);
-            (isDoor ? door : rest).push(i0, i1, i2);
+            const bx = local[i1 * 3], by = local[i1 * 3 + 1], bz = local[i1 * 3 + 2], cx = local[i2 * 3], cy = local[i2 * 3 + 1], cz = local[i2 * 3 + 2];
+            const isDoor = inDoor(ax, ay, az) && inDoor(bx, by, bz) && inDoor(cx, cy, cz);
             if (!clear && !isDoor && Math.abs(ax - eye[0]) < 1.2 && Math.abs(az - eye[2]) < 1.4) {
-                a.set(ax, ay, az), b.set(local[i1 * 3], local[i1 * 3 + 1], local[i1 * 3 + 2]), c.set(local[i2 * 3], local[i2 * 3 + 1], local[i2 * 3 + 2]), rayHit();
+                a.set(ax, ay, az), b.set(bx, by, bz), c.set(cx, cy, cz), rayHit();
+            }
+            if (isDoor) { door.push(i0, i1, i2); continue; }
+            const outside = !canSplit
+                || Math.max(az, bz, cz) <= dims.doorFront || Math.min(az, bz, cz) >= dims.doorRear
+                || Math.max(ay, by, cy) <= dims.sill || Math.min(ax, bx, cx) >= -nearest;
+            if (outside) { rest.push(i0, i1, i2); continue; }
+            let poly = cut([i0, i1, i2], i => Z(i) - dims.doorFront);
+            if (poly.length > 2) poly = cut(poly, i => dims.doorRear - Z(i));
+            if (poly.length > 2) poly = cut(poly, i => Y(i) - dims.sill);
+            for (let band = 0; band <= bandTop.length && poly.length > 2; band++) {
+                let piece = poly;
+                if (band < bandTop.length) { const top = bandTop[band]; [piece, poly] = split(poly, i => top - Y(i)); }
+                else poly = [];
+                if (piece.length > 2) fan(cut(piece, i => -X(i) - thr(band, Y(i))), door);
             }
         }
-        if (door.length) parts.push({ mesh, door, rest });
+        if (!door.length) continue;
+        let attrs = null;
+        if (added.length) {
+            attrs = {};
+            names.forEach((name, k) => {
+                const at = src[k], arr = new at.array.constructor(at.array.length + extra[k].length);
+                arr.set(at.array), arr.set(extra[k], at.array.length);
+                attrs[name] = new at.constructor(arr, at.itemSize, at.normalized);
+            });
+        }
+        parts.push({ mesh, door, rest, attrs });
     }
     const point = new V3(spot[0], spot[1], spot[2]);
     let normal = new V3(-dir.x, -dir.y, -dir.z);
@@ -156,9 +216,9 @@ function scanCar(s3, eye, dims, kind, spot) {
     return { parts, point, normal };
 }
 
-function subGeometry(source, indices) {
+function subGeometry(source, indices, attrs) {
     const geo = new BufGeo;
-    for (const name in source.attributes) geo.setAttribute(name, source.attributes[name]);
+    for (const name in source.attributes) geo.setAttribute(name, attrs?.[name] ?? source.attributes[name]);
     geo.setIndex(indices);
     geo.boundingSphere = source.boundingSphere?.clone() ?? null, geo.boundingBox = source.boundingBox?.clone() ?? null;
     if (!geo.boundingSphere) geo.computeBoundingSphere();
@@ -175,13 +235,13 @@ function buildDoor(s3, parts, dims, kind, eye) {
     else pivot.position.set(-(dims.body - .06), .6, hingeZ);
     car.add(pivot), car.updateMatrixWorld(true);
     const restore = [];
-    for (const { mesh, door, rest } of parts) {
+    for (const { mesh, door, rest, attrs } of parts) {
         const original = mesh.geometry;
-        const leaf = new Mesh(subGeometry(original, door), mesh.material);
+        const leaf = new Mesh(subGeometry(original, door, attrs), mesh.material);
         leaf.name = mesh.name + `:door`, leaf.castShadow = mesh.castShadow, leaf.receiveShadow = mesh.receiveShadow, leaf.userData.noDamage = true;
         leaf.position.copy(mesh.position), leaf.quaternion.copy(mesh.quaternion), leaf.scale.copy(mesh.scale);
         mesh.parent.add(leaf), leaf.updateMatrixWorld(true), pivot.attach(leaf);
-        mesh.geometry = subGeometry(original, rest);
+        mesh.geometry = subGeometry(original, rest, attrs);
         restore.push({ mesh, original, leaf });
     }
     const open = { swing: [0, -1.12, 0], scissor: [-1.08, -.14, 0], butterfly: [-.85, -.5, -.2], gull: [0, 0, -1.2] }[kind];
@@ -196,28 +256,195 @@ function buildDoor(s3, parts, dims, kind, eye) {
     };
 }
 
-function buildStartButton(car, point, normal) {
+const BUTTON_LOOK = {
+    plain: { r: .03, base: `#b40f1d`, ring: `#ffffff`, cap: 0xb40f1d, glow: 0xff2030, lines: [[`START`, 26, 52], [`STOP`, 18, 80]] },
+    ferrari: { r: .0175, base: `#d1101d`, ring: null, cap: 0xd1101d, glow: 0xff2030, lines: [[`ENGINE`, 24, 50], [`START`, 26, 80]] },
+    bugatti: { r: .0165, base: `#0b0e14`, ring: `#2f86ff`, cap: 0x101623, glow: 0x2f86ff, lines: [[`START`, 22, 46], [`STOP`, 22, 70], [`ENGINE`, 13, 92]] },
+    lambo: { r: .019, base: `#0b0b0c`, ring: `#6b6b6b`, cap: 0x0b0b0c, glow: 0xffffff, lines: [[`START`, 24, 42], [`ENGINE`, 13, 64], [`STOP`, 24, 88]] }
+};
+
+function buildStartButton(car, point, normal, style = `plain`) {
+    const look = BUTTON_LOOK[style] ?? BUTTON_LOOK.plain, r = look.r;
     const group = new Group;
     group.name = `start-button`;
     const c = document.createElement(`canvas`);
     c.width = c.height = 128;
     const g = c.getContext(`2d`);
-    g.fillStyle = `#b40f1d`, g.beginPath(), g.arc(64, 64, 62, 0, 7), g.fill();
-    g.strokeStyle = `#ffffff`, g.lineWidth = 5, g.beginPath(), g.arc(64, 64, 52, 0, 7), g.stroke();
-    g.fillStyle = `#ffffff`, g.textAlign = `center`, g.textBaseline = `middle`, g.font = `bold 26px Arial`, g.fillText(`START`, 64, 52), g.font = `bold 18px Arial`, g.fillText(`STOP`, 64, 80);
+    g.fillStyle = look.base, g.beginPath(), g.arc(64, 64, 62, 0, 7), g.fill();
+    if (look.ring) g.strokeStyle = look.ring, g.lineWidth = 5, g.beginPath(), g.arc(64, 64, 54, 0, 7), g.stroke();
+    g.fillStyle = `#ffffff`, g.textAlign = `center`, g.textBaseline = `middle`;
+    for (const [text, size, y] of look.lines) g.font = `bold ${size}px Arial`, g.fillText(text, 64, y);
     const tex = new CanvasTex(c);
     tex.colorSpace = SRGB;
-    const ring = new Mesh(new Cyl(.03, .032, .012, 28), new Std({ color: 0x1a1b1e, roughness: .3, metalness: .8 }));
-    const cap = new Mesh(new Cyl(.024, .024, .018, 28), new Std({ color: 0xb40f1d, roughness: .35, emissive: 0xff2030, emissiveIntensity: .5 }));
-    const face = new Mesh(new Plane(.046, .046), new Basic({ map: tex, transparent: true, toneMapped: false }));
+    const ring = new Mesh(new Cyl(r, r * 1.07, .012, 28), new Std({ color: 0x1a1b1e, roughness: .3, metalness: .8 }));
+    const cap = new Mesh(new Cyl(r * .8, r * .8, .018, 28), new Std({ color: look.cap, roughness: .35, emissive: look.glow, emissiveIntensity: .5 }));
+    const face = new Mesh(new Plane(r * 1.53, r * 1.53), new Basic({ map: tex, transparent: true, toneMapped: false }));
     face.rotation.x = -Math.PI / 2, face.position.y = .0096;
-    group.add(ring, cap, face);
+    const top = new Group;
+    top.add(cap, face), group.add(ring, top);
     group.position.copy(point).addScaledVector(normal, .006);
     group.quaternion.setFromUnitVectors(new V3(0, 1, 0), normal);
     car.add(group);
     return {
         group, cap,
+        // 0 = at rest, 1 = pushed in
+        push(t) { top.position.y = -.004 * t; },
         dispose() { tex.dispose(); for (const m of [ring, cap, face]) m.geometry.dispose(), m.material.dispose(); group.removeFromParent(); }
+    };
+}
+
+// First surface a ray from `origin` meets on the given meshes, in car space.
+function rayMeshes(meshes, inv, origin, dir, near, far) {
+    const m = new M4, a = new V3, b = new V3, c = new V3, e1 = new V3, e2 = new V3, pv = new V3, tv = new V3, qv = new V3;
+    let best = far, normal = null;
+    for (const mesh of meshes) {
+        const pos = mesh.geometry?.attributes?.position;
+        if (!pos) continue;
+        m.multiplyMatrices(inv, mesh.matrixWorld);
+        const idx = mesh.geometry.index?.array, tris = (idx ? idx.length : pos.count) / 3 | 0;
+        for (let t = 0; t < tris; t++) {
+            a.fromBufferAttribute(pos, idx ? idx[t * 3] : t * 3).applyMatrix4(m), b.fromBufferAttribute(pos, idx ? idx[t * 3 + 1] : t * 3 + 1).applyMatrix4(m), c.fromBufferAttribute(pos, idx ? idx[t * 3 + 2] : t * 3 + 2).applyMatrix4(m);
+            e1.subVectors(b, a), e2.subVectors(c, a), pv.crossVectors(dir, e2);
+            const det = e1.dot(pv);
+            if (Math.abs(det) < 1e-10) continue;
+            tv.subVectors(origin, a);
+            const u = tv.dot(pv) / det;
+            if (u < 0 || u > 1) continue;
+            qv.crossVectors(tv, e1);
+            const w = dir.dot(qv) / det;
+            if (w < 0 || u + w > 1) continue;
+            const d = e2.dot(qv) / det;
+            if (d > near && d < best) best = d, normal = new V3().crossVectors(e1, e2).normalize();
+        }
+    }
+    return normal ? { t: best, normal } : null;
+}
+
+// Start button on the steering wheel: beside the hub, low on the left (Ferrari) or the right (Bugatti).
+function wheelSpot(s3, eye, side) {
+    const wheel = s3.steeringWheel;
+    if (!wheel?.userData?.axis) return null;
+    const car = s3.player, box = new Box3().setFromObject(wheel);
+    if (box.isEmpty()) return null;
+    const inv = new M4().copy(car.matrixWorld).invert();
+    const hub = box.getCenter(new V3).applyMatrix4(inv);
+    const ax = wheel.userData.axis, axis = new V3(ax.x, ax.y, ax.z).transformDirection(wheel.matrixWorld).transformDirection(inv);
+    if (axis.z < 0) axis.negate();
+    const right = new V3(1, 0, 0);
+    right.addScaledVector(axis, -right.dot(axis)).normalize();
+    const up = new V3().crossVectors(axis, right);
+    const target = hub.clone().addScaledVector(right, side * .075).addScaledVector(up, -.062);
+    const origin = new V3(eye[0], eye[1], eye[2]), dir = target.clone().sub(origin), reach = dir.length();
+    dir.normalize();
+    const meshes = [];
+    wheel.traverse(o => { if (o.isMesh) meshes.push(o); });
+    const hit = rayMeshes(meshes, inv, origin, dir, .15, reach + .12);
+    if (!hit) return { point: target.addScaledVector(axis, .02), normal: axis, wheel };
+    if (hit.normal.dot(dir) > 0) hit.normal.negate();
+    // Lie flat against the wheel face even where the ray grazes an edge.
+    if (hit.normal.dot(axis) < .5) hit.normal.copy(axis);
+    return { point: origin.addScaledVector(dir, hit.t), normal: hit.normal, wheel };
+}
+
+// The red flip cover over a Lamborghini's start button. Where the model already has
+// the cover painted in its cabin texture, those triangles are lifted out and hinged;
+// otherwise a cover is built over the spot on the console.
+function buildFlipCover(s3, eye, skip, fallback) {
+    const car = s3.player;
+    car.updateMatrixWorld(true);
+    const inv = new M4().copy(car.matrixWorld).invert(), m = new M4, v = new V3, p0 = new V3, p1 = new V3, p2 = new V3;
+    let found = null;
+    car.traverse(mesh => {
+        if (!mesh.isMesh || skip.has(mesh) || Array.isArray(mesh.material) || mesh.userData.cabinOnly || mesh.name.endsWith(`:door`)) return;
+        const geo = mesh.geometry, pos = geo?.attributes?.position, uv = geo?.attributes?.uv, image = mesh.material.map?.image;
+        if (!pos || !uv || !image) return;
+        m.multiplyMatrices(inv, mesh.matrixWorld);
+        const idx = geo.index?.array, tris = (idx ? idx.length : pos.count) / 3 | 0;
+        let pixels = null;
+        const S = 256, red = [];
+        for (let t = 0; t < tris; t++) {
+            let cx = 0, cy = 0, cz = 0, u = 0, w = 0;
+            for (let k = 0; k < 3; k++) {
+                const i = idx ? idx[t * 3 + k] : t * 3 + k;
+                v.fromBufferAttribute(pos, i).applyMatrix4(m), cx += v.x / 3, cy += v.y / 3, cz += v.z / 3, u += uv.getX(i) / 3, w += uv.getY(i) / 3;
+            }
+            if (Math.abs(cx) > .06 || cy < .3 || cy > .8 || cz < eye[2] - .75 || cz > eye[2] - .1) continue;
+            if (!pixels) {
+                try {
+                    const canvas = document.createElement(`canvas`);
+                    canvas.width = canvas.height = S;
+                    const g = canvas.getContext(`2d`, { willReadFrequently: true });
+                    g.drawImage(image, 0, 0, S, S), pixels = g.getImageData(0, 0, S, S).data;
+                } catch { return; }
+            }
+            const o = (((w % 1 + 1) % 1 * S | 0) * S + ((u % 1 + 1) % 1 * S | 0)) * 4, col = mesh.material.color;
+            const r = pixels[o] * col.r, g = pixels[o + 1] * col.g, b = pixels[o + 2] * col.b;
+            if (r > 90 && r > 2.2 * g && r > 2.2 * b) {
+                // surface area of the triangle, so the cover wins over small red switches
+                const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+                p0.fromBufferAttribute(pos, i0).applyMatrix4(m), p1.fromBufferAttribute(pos, i1).applyMatrix4(m).sub(p0), p2.fromBufferAttribute(pos, i2).applyMatrix4(m).sub(p0);
+                red.push({ t, x: cx, z: cz, area: p1.cross(p2).length() / 2 });
+            }
+        }
+        // Group the red triangles into separate parts and keep the largest one.
+        const groups = [];
+        for (const tri of red) {
+            let home = groups.find(g => Math.hypot(g.x - tri.x, g.z - tri.z) < .04);
+            if (!home) groups.push(home = { x: tri.x, z: tri.z, area: 0, patch: [] });
+            home.patch.push(tri), home.area += tri.area;
+        }
+        for (const g of groups) if (g.patch.length >= 6 && g.area > 4e-4 && (!found || g.area > found.area)) found = { mesh, patch: g.patch, area: g.area };
+    });
+
+    const pivot = new Group;
+    pivot.name = `start-cover`;
+    let restore = null, centre, own = [];
+    if (found) {
+        const { mesh, patch } = found, geo = mesh.geometry, pos = geo.attributes.position, idx = geo.index?.array;
+        m.multiplyMatrices(inv, mesh.matrixWorld);
+        const box = new Box3, taken = new Set(patch.map(p => p.t)), lid = [], rest = [];
+        const tris = (idx ? idx.length : pos.count) / 3 | 0;
+        for (let t = 0; t < tris; t++) {
+            const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+            if (!taken.has(t)) { rest.push(i0, i1, i2); continue; }
+            lid.push(i0, i1, i2);
+            for (const i of [i0, i1, i2]) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m));
+        }
+        // Hinged along its front edge, as on the car.
+        pivot.position.set((box.min.x + box.max.x) / 2, box.min.y, box.min.z);
+        car.add(pivot), car.updateMatrixWorld(true);
+        const leaf = new Mesh(subGeometry(geo, lid), mesh.material);
+        leaf.name = `start-cover:lid`, leaf.userData.noDamage = true;
+        leaf.position.copy(mesh.position), leaf.quaternion.copy(mesh.quaternion), leaf.scale.copy(mesh.scale);
+        mesh.parent.add(leaf), leaf.updateMatrixWorld(true), pivot.attach(leaf);
+        mesh.geometry = subGeometry(geo, rest);
+        restore = () => { mesh.geometry.dispose(), mesh.geometry = geo, leaf.geometry.dispose(); };
+        centre = new V3((box.min.x + box.max.x) / 2, box.min.y - .012, (box.min.z + box.max.z) / 2);
+        // Dark well under the cover so the opening is not see-through.
+        const size = box.getSize(new V3), well = new Mesh(new Box(size.x + .012, .004, size.z + .012), new Std({ color: 0x08090a, roughness: .6 }));
+        well.position.copy(centre).y -= .006, car.add(well), own.push(well);
+    } else {
+        centre = fallback.clone();
+        pivot.position.set(centre.x, centre.y + .004, centre.z - .03);
+        car.add(pivot);
+        const paint = new Std({ color: 0xc8102e, roughness: .28, metalness: .15 });
+        const lid = new Mesh(new Box(.05, .012, .06), paint);
+        lid.position.set(0, .022, .03), lid.castShadow = true;
+        const lip = new Mesh(new Box(.05, .024, .008), paint);
+        lip.position.set(0, .012, .058);
+        pivot.add(lid, lip), own.push(lid, lip);
+    }
+    return {
+        pivot, centre, found: !!found, amount: 0,
+        set(t) { this.amount = t; pivot.rotation.x = -1.25 * ease(t); },
+        // World position of the middle of the cover, for aiming.
+        aim(target) { return target.copy(centre).setY(centre.y + .02).applyMatrix4(car.matrixWorld); },
+        show(on) { if (!found) pivot.visible = on; for (const o of own) o.visible = on; },
+        dispose() {
+            pivot.rotation.x = 0, restore?.();
+            for (const o of own) o.geometry.dispose(), o.material.dispose(), o.removeFromParent();
+            pivot.removeFromParent();
+        }
     };
 }
 
@@ -340,12 +567,32 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
     const spot = [eye[0] + off[0], eye[1] + off[1], eye[2] + off[2]];
     const scan = scanCar(s3, eye, dims, kind, spot);
     const door = buildDoor(s3, scan.parts, dims, kind, eye);
-    const button = buildStartButton(car, scan.point, scan.normal);
+    const buttonStyle = BUTTON_STYLE[carKey] ?? (FLIP.has(carKey) ? `lambo` : `plain`);
+    const skipParts = new Set;
+    for (const w of s3.playerWheels) w.mesh.traverse(o => skipParts.add(o));
+    s3.steeringWheel?.traverse(o => skipParts.add(o));
+    const cover = FLIP.has(carKey) ? buildFlipCover(s3, eye, skipParts, scan.point) : null;
+    const onWheel = !cover && /^wheel/.test(START_KIND[carKey] ?? ``) ? wheelSpot(s3, eye, START_KIND[carKey] === `wheel` ? -1 : 1) : null;
+    const button = cover ? buildStartButton(car, cover.centre, new V3(0, 1, 0), buttonStyle)
+        : onWheel ? buildStartButton(car, onWheel.point, onWheel.normal, buttonStyle)
+        : buildStartButton(car, scan.point, scan.normal, buttonStyle);
+    if (onWheel) car.updateMatrixWorld(true), onWheel.wheel.attach(button.group); // turns with the wheel
     button.group.visible = false;
+    cover?.show(false);
+    // Falling snow, the same flakes as on the highway, following the camera around the lot.
+    let flakes = null;
+    if (s3.winter?.flakes?.material?.uniforms) {
+        flakes = s3.winter.flakes.clone();
+        const fm = s3.winter.flakes.material.clone();
+        fm.uniforms.uCamZ = { value: 0 };
+        fm.vertexShader = fm.vertexShader.replace(`uniform float uTime,`, `uniform float uCamZ, uTime,`).replace(`p.x += uCamX;`, `p.x += uCamX; p.z += uCamZ + 22.0;`);
+        flakes.material = fm, flakes.visible = true, flakes.frustumCulled = false;
+    }
     const handle = new V3(-dims.half - .15, .9, (dims.doorFront + dims.doorRear) / 2);
 
     // ---- world ----
-    const world = buildWorld(s3.low);
+    const world = buildWorld(s3.low, !!s3.winter);
+    if (flakes) world.group.add(flakes);
     const hidden = [];
     const keep = new Set([car, s3.sun, s3.sun.target, s3.hemi, s3.rimWarm, s3.rimCool, s3.playerShadow].filter(Boolean));
     for (const child of s3.scene.children) if (!keep.has(child) && child.visible) child.visible = false, hidden.push(child);
@@ -370,7 +617,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         mode: `walk`,            // walk | entering | exiting | seated
         px: SPAWN.x, pz: SPAWN.z, bob: 0, stepAt: 0,
         cx: CAR_SPOT.x, cz: CAR_SPOT.z, heading: CAR_SPOT.heading, speed: 0, steer: 0,
-        doorOpen: false, doorT: 0, engine: false, engineAt: 0, anim: 0, from: null,
+        doorOpen: false, doorT: 0, lid: false, lidT: 0, pressAt: 0, engine: false, engineAt: 0, anim: 0, from: null,
         view: `cockpit`, done: false, t: 0, noteAt: 0, note: ``
     };
     look.reset(), look.yaw = SPAWN.yaw, look.yawLimit = Math.PI, look.pitchMin = -1.2, look.pitchMax = 1.1;
@@ -472,9 +719,10 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
     };
     const start = () => {
         if (state.engine || state.engineAt) return;
-        audio?.unlock?.(), ignition(audio), state.engineAt = state.t + .7;
+        audio?.unlock?.(), ignition(audio), state.engineAt = state.t + .7, state.pressAt = state.t;
         button.cap.material.emissiveIntensity = 2.4;
     };
+    const liftLid = () => { if (!state.lid) state.lid = true, thunk(audio, false); };
     const toggleView = () => { state.view = state.view === `cockpit` ? `chase` : `cockpit`, look.reset(); };
     const finish = () => {
         if (state.done) return;
@@ -529,7 +777,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
     const setCabin = on => {
         s3.setCockpitGlass?.(on);
         for (const o of s3.cabinOnly ?? []) o.visible = on;
-        button.group.visible = on;
+        button.group.visible = on, cover?.show(on);
     };
     const firstPerson = (x, y, z, yaw, pitch) => {
         cam.position.set(x, y, z), cam.quaternion.setFromEuler(euler.set(pitch, yaw, 0));
@@ -570,6 +818,12 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         const target = state.doorOpen ? 1 : 0;
         if (state.doorT !== target) state.doorT = clamp(state.doorT + Math.sign(target - state.doorT) * dt / DOOR_TIME, 0, 1), door.set(state.doorT);
         if (state.engineAt && state.t >= state.engineAt) state.engine = true, state.engineAt = 0;
+        if (cover && state.lid && state.lidT < 1) state.lidT = Math.min(1, state.lidT + dt / LID_TIME), cover.set(state.lidT);
+        button.push(state.pressAt ? clamp(1 - Math.abs((state.t - state.pressAt) / .16 - 1), 0, 1) : 0);
+        if (flakes) {
+            const U = flakes.material.uniforms;
+            U.uTime.value = state.t, U.uFall.value = state.t * 2.3 % 220, U.uScroll.value = 0, U.uCamX.value = s3.camera.position.x, U.uCamZ.value = s3.camera.position.z, U.uOpacity.value = .95;
+        }
 
         const driving = state.mode === `seated` && state.engine && !state.doorOpen && state.doorT === 0;
         let acts = [], message = L.walk, aimed = false;
@@ -649,18 +903,20 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
             if (cockpit) setLens(72, .03), seatedCamera(); else setLens(62, .1), chaseCamera(dt);
             // aiming at the start button
             if (!state.engine && !state.engineAt) {
-                button.group.getWorldPosition(buttonWorld), cam.getWorldDirection(forward);
+                const closed = cover && !state.lid;
+                closed ? cover.aim(buttonWorld) : button.group.getWorldPosition(buttonWorld);
+                cam.getWorldDirection(forward);
                 tmp.subVectors(buttonWorld, cam.position).normalize();
-                aimed = forward.angleTo(tmp) < AIM_CONE;
-                button.cap.material.emissiveIntensity = aimed ? 1.6 + Math.sin(state.t * 9) * .5 : .5;
-                if (aimed) acts.push({ id: `start`, label: L.start, key: `E`, kind: `start`, run: start });
+                aimed = forward.angleTo(tmp) < AIM_CONE && (!cover || closed || state.lidT === 1);
+                button.cap.material.emissiveIntensity = aimed && !closed ? 1.6 + Math.sin(state.t * 9) * .5 : .5;
+                if (aimed) acts.push(closed ? { id: `lift`, label: L.lift, key: `E`, kind: `start`, run: liftLid } : { id: `start`, label: L.start, key: `E`, kind: `start`, run: start });
             }
             const still = Math.abs(state.speed) < .4;
             if (still && !state.engineAt) {
                 acts.push({ id: state.doorOpen ? `close` : `open`, label: state.doorOpen ? L.close : L.open, key: `F`, run: () => setDoor(!state.doorOpen) });
                 if (state.doorOpen && state.doorT === 1 && !aimed) acts.push({ id: `exit`, label: L.exit, key: `E`, run: leave });
             }
-            message = !state.engine ? L.find : state.doorOpen || state.doorT > 0 ? L.shut : L.drive;
+            message = !state.engine ? (cover ? (state.lid ? L.findUnder : L.findLid) : L.find) : state.doorOpen || state.doorT > 0 ? L.shut : L.drive;
             sub.textContent = driving ? (touch ? L.lookTouch : `${L.driveKeys} · ${L.lookMouse}`) : touch ? L.lookTouch : L.lookMouse;
         }
 
@@ -717,7 +973,8 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         state.ended = true, disposed = true;
         cancelAnimationFrame(raf);
         window.removeEventListener(`keydown`, kd), window.removeEventListener(`keyup`, ku), window.removeEventListener(`pointerdown`, onTouch, true), window.removeEventListener(`blur`, onBlur);
-        door.set(0), door.dispose(), button.dispose();
+        cover?.dispose(), door.set(0), door.dispose(), button.dispose();
+        flakes?.material.dispose(), flakes?.removeFromParent();
         setCabin(false);
         for (const w of s3.playerWheels) w.front && (w.mesh.rotation.y = 0);
         for (const model of decor) model.removeFromParent();
@@ -734,7 +991,7 @@ export async function runLobby({ scene: s3, audio, surface, car: carKey, eyes, l
         resolve({ speed: started ? HANDOFF_KMH : 0, gas: started && input.gas, view: started ? state.view : null });
     }
 
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lobby = { state, look, dims, scan, eye, finish, setDoor, enter, start, input, keys };
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lobby = { s3, car, cover, button, liftLid, state, look, dims, scan, eye, finish, setDoor, enter, start, input, keys };
     update(.016);
     raf = requestAnimationFrame(frame);
     return { ready: true, result };
