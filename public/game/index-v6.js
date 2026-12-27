@@ -40053,97 +40053,87 @@ function gw({
             e = !0, r && r()
         }
     }, [n]), (0, Q.jsxs)(`div`, {
-        className: `absolute inset-0 z-40 flex flex-col bg-background`,
-        children: [(0, Q.jsxs)(`div`, {
-            className: `flex items-center justify-between gap-3 border-b border-hud-border bg-scrim-top px-5 pb-3 pt-[max(env(safe-area-inset-top),18px)] phone-landscape:pb-1.5 phone-landscape:pt-2`,
+        className: `s8 s8-garage absolute inset-0 z-40`,
+        children: [(0, Q.jsxs)(`header`, {
+            className: `s8-top`,
             children: [(0, Q.jsxs)(`div`, {
-                children: [(0, Q.jsx)(`h2`, {
-                    className: `font-display text-2xl leading-none tracking-[0.25em] text-primary`,
-                    children: e.title
-                }), (0, Q.jsx)(`p`, {
-                    className: `mt-1 font-display text-[11px] tracking-[0.3em] text-muted-foreground`,
-                    children: Zv(n).name.toUpperCase()
+                className: `s8-brand`,
+                children: [s8Mark(), (0, Q.jsxs)(`div`, {
+                    children: [(0, Q.jsx)(`h2`, {
+                        children: e.title
+                    }), (0, Q.jsx)(`p`, {
+                        children: Zv(n).name
+                    })]
                 })]
-            }), (0, Q.jsx)(iw, {
-                variant: `ghost`,
-                size: `icon`,
+            }), (0, Q.jsx)(`button`, {
+                type: `button`,
+                className: `s8-close`,
                 onClick: t,
                 "aria-label": e.close,
-                className: `corner-cut border border-hud-border bg-hud p-2 text-foreground transition-colors hover:bg-secondary`,
-                children: (0, Q.jsx)(qx, {
-                    className: `size-5`
-                })
+                title: e.close,
+                children: (0, Q.jsx)(qx, {})
             })]
         }), (0, Q.jsxs)(`div`, {
-            className: `relative flex min-h-0 flex-1`,
+            className: `s8-stage`,
             children: [(0, Q.jsxs)(`div`, {
                 ref: l,
-                className: `relative min-h-0 flex-1 touch-none`,
+                className: `s8-view touch-none`,
                 children: [f === `loading` && (0, Q.jsxs)(`div`, {
-                    className: `absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/95`,
+                    className: `s8-view-msg`,
                     children: [(0, Q.jsx)(`div`, {
-                        className: `h-1 w-40 overflow-hidden bg-secondary`,
+                        className: `s8-bar`,
                         children: (0, Q.jsx)(`div`, {
-                            className: `h-full bg-primary transition-[width] duration-150`,
                             style: {
                                 width: `${Math.round(u*100)}%`
                             }
                         })
                     }), (0, Q.jsxs)(`p`, {
-                        className: `animate-pulse-soft font-display text-sm tracking-[0.25em] text-primary`,
                         children: [e.loading, ` `, Math.round(u * 100), `%`]
                     })]
                 }), f === `error` && (0, Q.jsxs)(`div`, {
-                    className: `absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center`,
+                    className: `s8-view-msg`,
                     children: [(0, Q.jsx)(`p`, {
-                        className: `font-display text-lg tracking-[0.2em] text-brake`,
+                        className: `s8-view-error`,
                         children: e.error
-                    }), (0, Q.jsx)(`p`, {
-                        className: `text-xs text-muted-foreground`,
+                    }), (0, Q.jsx)(`small`, {
                         children: m
-                    }), (0, Q.jsx)(iw, {
-                        variant: `outline`,
-                        size: `sm`,
-                        className: `border-hud-border bg-hud text-xs`,
+                    }), (0, Q.jsx)(`button`, {
+                        type: `button`,
+                        className: `s8-chip`,
                         onClick: t,
                         children: e.close
                     })]
                 })]
             }), S ? (0, Q.jsxs)(`aside`, {
                 "aria-label": `Personalizar carro`,
-                className: `garage-panel flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-l border-hud-border bg-hud p-3 phone-landscape:w-56 phone-landscape:gap-2 phone-landscape:p-2`,
+                className: `garage-panel s8-panel`,
                 children: [(0, Q.jsxs)(`div`, {
-                    className: `flex items-center justify-between`,
+                    className: `s8-panel-head`,
                     children: [(0, Q.jsx)(`span`, {
-                        className: `font-display text-sm tracking-[0.25em] text-primary`,
-                        children: `PERSONALIZAR`
-                    }), (0, Q.jsx)(iw, {
-                        variant: `ghost`,
-                        size: `sm`,
-                        className: `h-6 px-2 text-[10px]`,
+                        children: `Personalizar`
+                    }), (0, Q.jsx)(`button`, {
+                        type: `button`,
+                        className: `s8-text-btn`,
                         onClick: () => C(!1),
                         children: `OCULTAR`
                     })]
                 }), (0, Q.jsx)(`div`, {
                     role: `tablist`,
-                    className: `grid grid-cols-3 gap-1`,
-                    children: [`color`, `material`, `plate`].map(e => (0, Q.jsx)(iw, {
+                    className: `s8-tabs`,
+                    children: [`color`, `material`, `plate`].map(e => (0, Q.jsx)(`button`, {
+                        type: `button`,
                         role: `tab`,
                         "aria-selected": b === e,
-                        variant: `outline`,
-                        size: `sm`,
                         onClick: () => (x(e), e === `plate` && E.current?.(`rear`)),
-                        className: `h-7 text-[11px] ${b===e?`border-primary bg-primary/15 text-primary`:`border-hud-border bg-card`}`,
                         children: e === `color` ? `CORES` : e === `plate` ? `PLACA` : `MATERIAL`
                     }, e))
                 }), b !== `plate` && (0, Q.jsx)(`div`, {
-                    className: `grid grid-cols-2 gap-1`,
-                    children: my.map(e => (0, Q.jsx)(iw, {
-                        variant: `outline`,
-                        size: `sm`,
+                    className: `s8-chips`,
+                    children: my.map(e => (0, Q.jsx)(`button`, {
+                        type: `button`,
+                        className: `s8-chip`,
                         "aria-pressed": v === e,
                         onClick: () => y(e),
-                        className: `h-7 text-[11px] ${v===e?`border-primary bg-primary/15 text-primary`:`border-hud-border bg-card`}`,
                         children: e === `seats` ? `Interior` : e === `rims` ? `Calotas` : hy[e]
                     }, e))
                 }), b === `plate` ? (0, Q.jsx)(Q_, {
@@ -40165,80 +40155,69 @@ function gw({
                     onView: e => E.current?.(e)
                 }) : b === `color` ? (0, Q.jsxs)(`div`, {
                     children: [(0, Q.jsx)(`div`, {
-                        className: `grid grid-cols-6 gap-1.5`,
+                        className: `s8-swatches`,
                         children: vy.map(e => (0, Q.jsx)(`button`, {
                             type: `button`,
                             title: e.name,
                             "aria-label": e.name,
                             "aria-pressed": A.color === e.color,
                             onClick: () => k(t => Ty(t, v, e.color)),
-                            className: `garage-swatch aspect-square rounded-sm border ${A.color===e.color?`border-primary ring-2 ring-primary`:`border-hud-border`}`,
+                            className: `garage-swatch`,
                             style: {
                                 backgroundColor: e.color
                             }
                         }, e.color))
                     }), (0, Q.jsxs)(`label`, {
-                        className: `mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground`,
+                        className: `s8-free-color`,
                         children: [`Cor livre`, (0, Q.jsx)(`input`, {
                             type: `color`,
                             "aria-label": `Escolher cor livre`,
                             value: A.color ?? `#808080`,
-                            onChange: e => k(t => Ty(t, v, e.target.value)),
-                            className: `h-7 w-14 cursor-pointer rounded-sm border border-hud-border bg-card`
+                            onChange: e => k(t => Ty(t, v, e.target.value))
                         })]
                     })]
                 }) : (0, Q.jsx)(`div`, {
-                    className: `grid grid-cols-2 gap-1`,
-                    children: _y[v].map(e => (0, Q.jsx)(iw, {
-                        variant: `outline`,
-                        size: `sm`,
+                    className: `s8-chips`,
+                    children: _y[v].map(e => (0, Q.jsx)(`button`, {
+                        type: `button`,
+                        className: `s8-chip`,
                         "aria-pressed": A.finish === e,
                         onClick: () => k(t => Ey(t, v, e)),
-                        className: `h-8 text-[11px] ${A.finish===e?`border-primary bg-primary/15 text-primary`:`border-hud-border bg-card`}`,
                         children: gy[e]
                     }, e))
-                }), b !== `plate` && (0, Q.jsx)(iw, {
-                    variant: `ghost`,
-                    size: `sm`,
-                    className: `h-7 text-[11px] text-muted-foreground`,
+                }), b !== `plate` && (0, Q.jsx)(`button`, {
+                    type: `button`,
+                    className: `s8-text-btn s8-reset`,
                     onClick: () => k(e => Dy(e, v)),
                     children: `Restaurar original`
                 })]
-            }) : (0, Q.jsx)(iw, {
-                variant: `outline`,
-                size: `sm`,
+            }) : (0, Q.jsx)(`button`, {
+                type: `button`,
                 onClick: () => C(!0),
-                className: `absolute right-3 top-3 z-10 border-primary bg-hud text-xs text-primary`,
+                className: `s8-chip s8-panel-open`,
                 children: `PERSONALIZAR`
             })]
         }), (0, Q.jsx)(`div`, {
-            className: `flex shrink-0 justify-start gap-3 overflow-x-auto border-t border-hud-border bg-hud px-3 py-3 phone-landscape:py-1.5`,
+            className: `s8-cars`,
             onPointerDown: e => e.stopPropagation(),
             onTouchMove: e => e.stopPropagation(),
-            children: Xv.filter(e => r.includes(e.id)).map(e => ({
-                ...e,
-                image: e.id === `revuelto` ? Jx : e.id === `chiron` ? aw.url : null
-            })).map(e => (0, Q.jsxs)(iw, {
-                variant: `outline`,
+            children: Xv.filter(e => r.includes(e.id)).map(e => (0, Q.jsxs)(`button`, {
+                type: `button`,
                 disabled: a,
                 "aria-pressed": n === e.id,
                 "aria-label": `Selecionar ${e.name}`,
                 onClick: () => i(e.id),
-                className: `h-auto w-40 shrink-0 flex-col gap-1 overflow-hidden whitespace-normal p-0 pb-2 phone-landscape:py-1.5 ${n===e.id?`border-primary bg-primary/10`:`border-hud-border bg-card`}`,
-                children: [e.image ? (0, Q.jsx)(`img`, {
-                    src: e.image,
-                    alt: e.name,
-                    className: `h-16 w-full object-cover phone-landscape:hidden`
-                }) : (0, Q.jsx)(`img`, {
-                    src: hw[e.brand],
+                className: `s8-car`,
+                children: [(0, Q.jsx)(`img`, {
+                    src: xw[e.id] ?? hw[e.brand],
                     alt: ``,
-                    className: `h-16 w-full bg-secondary object-contain p-2 phone-landscape:hidden`
-                }), (0, Q.jsx)(`span`, {
-                    className: `px-1 text-center text-xs`,
-                    children: e.name
-                }), (0, Q.jsx)(`span`, {
-                    className: `text-[10px] text-primary`,
-                    children: e.id === n ? `SELECIONADO` : `DISPONÍVEL`
+                    className: xw[e.id] ? void 0 : `s8-car-logo`
+                }), (0, Q.jsxs)(`span`, {
+                    children: [(0, Q.jsx)(`strong`, {
+                        children: e.name
+                    }), (0, Q.jsx)(`small`, {
+                        children: e.id === n ? `SELECIONADO` : `DISPONÍVEL`
+                    })]
                 })]
             }, e.id))
         })]
@@ -40400,6 +40379,11 @@ var bw = {
     }))],
     ww = e => (e === `revuelto` ? Cw.filter(e => e.id === `revuelto`) : Cw.filter(t => t.brand === e)).sort((a, b) => (a.kind === `car` ? 0 : 1) - (b.kind === `car` ? 0 : 1) || a.price - b.price);
 
+var s8Mark = () => (0, Q.jsxs)(`span`, {
+    className: `s8-mark`,
+    "aria-hidden": `true`,
+    children: [(0, Q.jsx)(`i`, {}), (0, Q.jsx)(`i`, {}), (0, Q.jsx)(`i`, {})]
+});
 function Tw({
     onClose: e,
     garage: t,
@@ -40413,118 +40397,116 @@ function Tw({
         role: `dialog`,
         "aria-modal": `true`,
         "aria-label": `Loja`,
-        className: `pointer-events-auto absolute inset-0 z-50 flex flex-col bg-background text-foreground`,
+        className: `s8 s8-store pointer-events-auto absolute inset-0 z-50`,
         children: [(0, Q.jsxs)(`header`, {
-            className: `flex shrink-0 items-center justify-between gap-3 border-b border-hud-border px-4 py-4 sm:px-8`,
+            className: `s8-top`,
             children: [(0, Q.jsxs)(`div`, {
-                className: `flex items-center gap-3`,
-                children: [(0, Q.jsx)(Vx, {
-                    className: `size-6 text-primary`
-                }), (0, Q.jsx)(`h2`, {
-                    className: `font-display text-3xl`,
-                    children: `LOJA`
+                className: `s8-brand`,
+                children: [s8Mark(), (0, Q.jsxs)(`div`, {
+                    children: [(0, Q.jsx)(`h2`, {
+                        children: `LOJA`
+                    }), (0, Q.jsx)(`p`, {
+                        children: `Escolha a marca e o carro`
+                    })]
                 })]
             }), (0, Q.jsxs)(`div`, {
-                className: `flex items-center gap-2`,
+                className: `s8-top-right`,
                 children: [(0, Q.jsxs)(`span`, {
-                    className: `flex items-center gap-1.5 rounded border border-primary/40 bg-card px-3 py-1.5 font-display text-lg tabular-nums text-primary`,
+                    className: `s8-wallet`,
                     "aria-label": `Seu saldo`,
-                    children: [(0, Q.jsx)(Kx, {
-                        className: `size-4`
-                    }), r ? `GRÁTIS` : py(n)]
-                }), (0, Q.jsx)(iw, {
-                    variant: `ghost`,
-                    size: `icon`,
+                    children: [(0, Q.jsx)(Kx, {}), (0, Q.jsx)(`b`, {
+                        children: r ? `GRÁTIS` : py(n)
+                    })]
+                }), (0, Q.jsx)(`button`, {
+                    type: `button`,
+                    className: `s8-close`,
                     onClick: e,
                     "aria-label": `Fechar loja`,
                     title: `Fechar loja`,
-                    children: (0, Q.jsx)(qx, {
-                        className: `size-5`
-                    })
+                    children: (0, Q.jsx)(qx, {})
                 })]
             })]
-        }), (0, Q.jsx)(`nav`, {
-            role: `tablist`,
-            "aria-label": `Marcas`,
-            className: `flex shrink-0 gap-2 overflow-x-auto border-b border-hud-border px-3 py-3 sm:justify-center sm:px-8`,
-            onPointerDown: e => e.stopPropagation(),
-            onTouchMove: e => e.stopPropagation(),
-            children: Sw.map(e => (0, Q.jsxs)(iw, {
-                role: `tab`,
-                "aria-selected": c === e.id,
-                variant: `outline`,
-                onClick: () => l(e.id),
-                className: `h-auto shrink-0 flex-col gap-1 rounded px-3 py-2 ${c===e.id?`border-primary bg-primary/10 text-primary`:`border-hud-border bg-card text-foreground`}`,
-                children: [(0, Q.jsx)(`img`, {
-                    src: e.logo,
-                    alt: ``,
-                    className: e.id === `revuelto` ? `h-10 w-16 rounded-sm object-cover` : `size-10 object-contain`
-                }), (0, Q.jsx)(`span`, {
-                    className: `font-display text-xs uppercase tracking-widest`,
-                    children: e.name
-                })]
-            }, e.id))
-        }), (0, Q.jsx)(`div`, {
-            className: `min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-8`,
-            style: {
-                touchAction: `pan-x pan-y`,
-                WebkitOverflowScrolling: `touch`
-            },
-            onPointerDown: e => e.stopPropagation(),
-            onTouchStart: e => e.stopPropagation(),
-            onTouchMove: e => e.stopPropagation(),
-            children: (0, Q.jsxs)(`div`, {
-                className: `mx-auto max-w-5xl`,
-                children: [(0, Q.jsxs)(`h3`, {
-                    className: `mb-5 flex items-center gap-3 border-b border-primary pb-3 font-display text-2xl uppercase text-primary`,
+        }), (0, Q.jsxs)(`div`, {
+            className: `s8-store-body`,
+            children: [(0, Q.jsx)(`nav`, {
+                role: `tablist`,
+                "aria-label": `Marcas`,
+                className: `s8-brands`,
+                onPointerDown: e => e.stopPropagation(),
+                onTouchMove: e => e.stopPropagation(),
+                children: Sw.map(e => (0, Q.jsxs)(`button`, {
+                    type: `button`,
+                    role: `tab`,
+                    "aria-selected": c === e.id,
+                    "aria-label": e.name,
+                    onClick: () => l(e.id),
                     children: [(0, Q.jsx)(`img`, {
-                        src: d.logo,
-                        alt: ``,
-                        className: c === `revuelto` ? `h-8 w-12 rounded-sm object-cover` : `size-8 object-contain`
-                    }), d.name]
+                        src: e.logo,
+                        alt: ``
+                    }), (0, Q.jsx)(`span`, {
+                        children: e.name
+                    }), (0, Q.jsx)(`small`, {
+                        children: ww(e.id).length
+                    })]
+                }, e.id))
+            }), (0, Q.jsxs)(`div`, {
+                className: `s8-list`,
+                style: {
+                    touchAction: `pan-x pan-y`,
+                    WebkitOverflowScrolling: `touch`
+                },
+                onPointerDown: e => e.stopPropagation(),
+                onTouchStart: e => e.stopPropagation(),
+                onTouchMove: e => e.stopPropagation(),
+                children: [(0, Q.jsxs)(`div`, {
+                    className: `s8-list-head`,
+                    children: [(0, Q.jsx)(`h3`, {
+                        children: d.name
+                    }), (0, Q.jsx)(`span`, {
+                        children: u.length === 1 ? `1 carro` : `${u.length} carros`
+                    })]
                 }), u.length === 0 ? (0, Q.jsxs)(`p`, {
-                    className: `py-16 text-center text-sm text-muted-foreground`,
+                    className: `s8-empty`,
                     children: [`Nenhum carro `, d.name, ` disponível ainda.`]
                 }) : (0, Q.jsx)(`div`, {
-                    className: c === `revuelto` ? `mx-auto grid max-w-md grid-cols-1 gap-3` : `grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5`,
+                    className: `s8-grid`,
                     children: u.map(e => {
-                        let o = e.kind === `car` && (r || ty(t, e.id)),
-                            l = e.kind === `car` && !o && n < e.price;
-                        return (0, Q.jsxs)(iw, {
+                        let o = e.kind === `car` && ty(t, e.id),
+                            l = e.kind === `car` && !o && !r && n < e.price,
+                            f = e.kind !== `car` ? `soon` : o ? `owned` : l ? `locked` : `buy`;
+                        return (0, Q.jsxs)(`button`, {
+                            type: `button`,
                             disabled: a,
-                            variant: `outline`,
-                            className: `block h-auto w-full overflow-hidden rounded border-hud-border bg-card p-0 text-left text-foreground whitespace-normal hover:border-primary hover:bg-card hover:text-foreground`,
+                            className: `s8-card`,
+                            "data-state": f,
                             onClick: () => {
                                 e.kind === `car` ? i(e.id) : yw(e.id).status === `demo` && s(e.name)
                             },
                             "aria-label": e.name,
-                            children: [e.image ? (0, Q.jsx)(`img`, {
-                                src: e.image,
-                                alt: e.name,
-                                loading: `lazy`,
-                                className: `w-full bg-secondary object-cover ${c===`revuelto`?`h-48 sm:h-56`:`h-20 sm:h-24`}`
-                            }) : (0, Q.jsx)(`img`, {
-                                src: hw[e.brand],
-                                alt: ``,
-                                loading: `lazy`,
-                                className: `h-20 w-full bg-secondary object-contain p-3 sm:h-24`
-                            }), (0, Q.jsxs)(`div`, {
-                                className: `flex flex-col items-start gap-1 p-2.5`,
-                                children: [(0, Q.jsx)(`span`, {
-                                    className: `font-display text-base leading-tight`,
-                                    children: e.name
-                                }), e.kind === `car` ? (0, Q.jsx)(`span`, {
-                                    className: `text-xs font-semibold ${l?`text-muted-foreground`:`text-primary`}`,
-                                    children: e.kind === `car` && ty(t, e.id) ? `NA GARAGEM` : r ? `GRÁTIS (DESENVOLVEDOR)` : py(e.price)
-                                }) : (0, Q.jsxs)(`span`, {
-                                    className: `text-xs font-semibold text-muted-foreground`,
-                                    children: [py(e.price), ` · EM BREVE`]
+                            children: [(0, Q.jsxs)(`span`, {
+                                className: `s8-card-img`,
+                                children: [(0, Q.jsx)(`img`, {
+                                    src: e.image ?? hw[e.brand],
+                                    alt: ``,
+                                    loading: `lazy`,
+                                    className: e.image ? void 0 : `s8-card-logo`
+                                }), f === `soon` && (0, Q.jsx)(`em`, {
+                                    children: `EM BREVE`
+                                }), f === `owned` && (0, Q.jsx)(`em`, {
+                                    children: `NA GARAGEM`
+                                })]
+                            }), (0, Q.jsxs)(`span`, {
+                                className: `s8-card-info`,
+                                children: [(0, Q.jsx)(`strong`, {
+                                    children: e.name.replace(new RegExp(`^${d.name}\\s+`, `i`), ``)
+                                }), (0, Q.jsx)(`small`, {
+                                    children: f === `owned` ? `Seu carro` : f === `buy` && r ? `GRÁTIS` : py(e.price)
                                 })]
                             })]
                         }, e.key)
                     })
                 })]
-            })
+            })]
         }), o && (0, Q.jsx)(`div`, {
             role: `alertdialog`,
             "aria-modal": `true`,
@@ -40768,22 +40750,157 @@ function Ow({
     })
 }
 
+// Outside speedometer: a dial with no needle. The white band grows with the
+// engine revs, turns red inside the red zone and falls back after each shift.
+var spdAngle = e => 180 + e * 15,
+    spdArc = (e, t, n) => {
+        let [r, i] = Ew(167, 166, e, t), [a, o] = Ew(167, 166, e, n);
+        return `M${r.toFixed(2)} ${i.toFixed(2)} A${e} ${e} 0 ${n - t > 180 ? 1 : 0} 1 ${a.toFixed(2)} ${o.toFixed(2)}`
+    },
+    spdRed = 8e3,
+    spdTicks = Array.from({
+        length: 11
+    }, (e, t) => {
+        let n = spdAngle(t),
+            [r, i] = Ew(167, 166, 153, n),
+            [a, o] = Ew(167, 166, 139, n),
+            [s, c] = Ew(167, 166, 132, n),
+            [l, u] = Ew(167, 166, 119, n);
+        return (0, Q.jsxs)(`g`, {
+            children: [(0, Q.jsx)(`line`, {
+                x1: r,
+                y1: i,
+                x2: a,
+                y2: o,
+                className: `spd-gap`
+            }), (0, Q.jsx)(`line`, {
+                x1: r,
+                y1: i,
+                x2: s,
+                y2: c,
+                className: `spd-tick`
+            }), (0, Q.jsx)(`text`, {
+                x: l,
+                y: u + 4.5,
+                textAnchor: `middle`,
+                className: `spd-num`,
+                children: t
+            })]
+        }, t)
+    });
+
 function kw({
-    car: e,
-    speed: t,
-    gear: n
+    speed: e,
+    gear: t,
+    rpm: n
 }) {
-    return Zv(e).sound === `chiron` ? (0, Q.jsx)(`div`, {
-        className: `h-32 w-32 sm:h-40 sm:w-40`,
-        children: (0, Q.jsx)(Ow, {
-            speed: t,
-            gear: n
-        })
-    }) : (0, Q.jsx)(`div`, {
-        className: `h-[6.5rem] w-44 sm:h-32 sm:w-56`,
-        children: (0, Q.jsx)(Dw, {
-            speed: t,
-            gear: n
+    let r = (0, Y.useRef)(t),
+        i = (0, Y.useRef)(`up`),
+        a = (0, Y.useRef)(e),
+        o = (0, Y.useRef)(0),
+        s = performance.now();
+    r.current !== t && (i.current = t > r.current ? `up` : `down`, r.current = t);
+    e > a.current + .15 && (o.current = s), a.current = e;
+    let c = Math.max(0, Math.min(1e4, n ?? ib(t - 1, e))),
+        l = e < 1 ? Math.max(c, 900) : c,
+        u = l >= spdRed,
+        d = e < 1 ? `N` : t;
+    return (0, Q.jsx)(`div`, {
+        className: `spd`,
+        "data-red": u || void 0,
+        "data-accel": s - o.current < 260 || void 0,
+        children: (0, Q.jsxs)(`svg`, {
+            viewBox: `0 0 334 188`,
+            role: `img`,
+            "aria-label": `${Math.round(e)} km/h, marcha ${d}`,
+            children: [(0, Q.jsx)(`defs`, {
+                children: (0, Q.jsxs)(`radialGradient`, {
+                    id: `spd-bg`,
+                    cx: `0.5`,
+                    cy: `0.88`,
+                    r: `0.62`,
+                    children: [(0, Q.jsx)(`stop`, {
+                        offset: `0`,
+                        stopColor: `#000`,
+                        stopOpacity: `0.6`
+                    }), (0, Q.jsx)(`stop`, {
+                        offset: `0.75`,
+                        stopColor: `#000`,
+                        stopOpacity: `0.32`
+                    }), (0, Q.jsx)(`stop`, {
+                        offset: `1`,
+                        stopColor: `#000`,
+                        stopOpacity: `0`
+                    })]
+                })
+            }), (0, Q.jsx)(`rect`, {
+                x: `-8`,
+                y: `-6`,
+                width: `350`,
+                height: `200`,
+                fill: `url(#spd-bg)`
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(158, 173, 367),
+                className: `spd-rim`
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(158, 298, 344),
+                className: `spd-rim-red`
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(146, 180, 300),
+                className: `spd-track`
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(146, 300, 330),
+                className: `spd-track-red`
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(146, 180, 330),
+                pathLength: `100`,
+                className: `spd-fill`,
+                style: {
+                    strokeDasharray: `${(l/100).toFixed(1)} 200`
+                }
+            }), (0, Q.jsx)(`path`, {
+                d: spdArc(146, 180, 330),
+                className: `spd-flash`
+            }, `f${t}`), spdTicks, (0, Q.jsx)(`text`, {
+                x: `167`,
+                y: `76`,
+                textAnchor: `middle`,
+                className: `spd-label`,
+                children: `RPM x1000`
+            }), (0, Q.jsx)(`text`, {
+                x: `165`,
+                y: `129`,
+                textAnchor: `middle`,
+                className: `spd-speed`,
+                children: Math.round(e)
+            }), (0, Q.jsx)(`text`, {
+                x: `167`,
+                y: `143`,
+                textAnchor: `middle`,
+                className: `spd-unit`,
+                children: `KM/H`
+            }), (0, Q.jsx)(`path`, {
+                d: `M78 151H146L144 153H78ZM188 151H256V153H190Z`,
+                className: `spd-rule`
+            }), (0, Q.jsx)(`path`, {
+                d: `M158 147.5h17l-1.2 2h-17zM156.6 150.4h17l-1.2 2h-17zM155.2 153.3h17l-1.2 2h-17z`,
+                className: `spd-stripes`
+            }), (0, Q.jsx)(`path`, {
+                d: `M134 157L147 183H187L200 157`,
+                className: `spd-box`
+            }, `b${t}`), (0, Q.jsx)(`text`, {
+                x: `162`,
+                y: `180`,
+                textAnchor: `middle`,
+                className: `spd-gear`,
+                "data-dir": i.current,
+                children: d
+            }, `g${d}`), (0, Q.jsx)(`text`, {
+                x: `173`,
+                y: `180`,
+                className: `spd-mt`,
+                children: `MT`
+            })]
         })
     })
 }
@@ -44003,9 +44120,9 @@ function aE() {
                 children: [(0, Q.jsxs)(`div`, {
                     className: `flex items-start justify-between gap-2`,
                     children: [(0, Q.jsx)(kw, {
-                        car: l.selectedCar,
                         speed: M.speed,
-                        gear: M.gear
+                        gear: M.gear,
+                        rpm: M.rpm
                     }), (0, Q.jsxs)(`div`, {
                         className: `flex items-start gap-2`,
                         children: [(0, Q.jsxs)(`div`, {
